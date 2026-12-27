@@ -41,7 +41,7 @@ function lists(s, m) {
 export function finForm(s, tx, m) {
   const k = tx ? tx.kind : 'despesa', me = (tx && tx.method) || 'pix';
   const cards = s.finance.cards.filter(c => !c.archived || (tx && tx.cardId === c.id));
-  const cats = tx && tx.kind === 'despesa' ? tx.category : '', where = tx && tx.kind === 'investimento' ? tx.category : '';
+  const cats = tx && k === 'despesa' ? tx.category : '';
   return `<form data-action="fin-add" class="finform" data-kind="${k}" data-method="${me}"${tx ? ` data-edit="${tx.id}"` : ''}>
     <input type="hidden" name="kind" value="${k}"><input type="hidden" name="method" value="${me}">
     <div style="margin-bottom:12px">${seg(Object.entries(FIN_KINDS), k, 'fin-kind', 'finkind')}</div><div class="fin-grid">` +
@@ -55,8 +55,7 @@ export function finForm(s, tx, m) {
     field('Tipo de gasto', `<select class="in" name="group">${opts([['variavel', 'Variável'], ['fixa', 'Fixo']], tx ? tx.group : 'variavel')}</select>`, 'only-despesa') +
     field('Categoria', `<input class="in" name="category" list="fin-cats" placeholder="Ex: Alimentação" value="${h(cats)}">`, 'only-despesa') +
     field('Fonte da entrada', `<input class="in" name="incomeSource" list="fin-sources" placeholder="Ex: Salário, Vendas do digital" value="${h(tx && k === 'receita' ? sourceName(s, tx.incomeType) : '')}" autocomplete="off">`, 'only-receita') +
-    field('Saiu do dinheiro de', `<input class="in" name="paidFrom" list="fin-sources" placeholder="Opcional · ex: Salário" value="${h(tx && k !== 'receita' ? sourceName(s, tx.sourceId) : '')}" autocomplete="off">`, 'only-despesa only-investimento') +
-    field('Onde investiu', `<input class="in" name="where" placeholder="Ex: Tesouro Selic, CDB, ações" value="${h(where)}">`, 'only-investimento') +
+    field('Saiu do dinheiro de', `<input class="in" name="paidFrom" list="fin-sources" placeholder="Opcional · ex: Salário" value="${h(tx && k !== 'receita' ? sourceName(s, tx.sourceId) : '')}" autocomplete="off">`, 'only-despesa') +
     `</div>${lists(s, tx ? F.monthOf(tx.date) : m)}<div class="row wrap" style="margin-top:4px">` +
     (tx ? `<button type="button" class="btn danger" data-action="fin-del" data-id="${tx.id}">${ic('trash', 14)}Excluir</button>${tx.parentId ? `<button type="button" class="btn ghost danger" data-action="fin-del-all" data-id="${tx.id}">Excluir todas as parcelas</button>` : ''}` : '') +
     `<span class="spacer"></span><button class="btn primary" type="submit">${tx ? 'Salvar' : ic('plus', 14) + 'Adicionar'}</button></div></form>`;
@@ -70,7 +69,7 @@ function txRow(s, t) {
   const chips = (inc ? `<span class="tag ok">${h(sourceName(s, t.incomeType) || 'entrada')}</span>` : t.category ? `<span class="tag">${h(t.category)}</span>` : '') +
     (exp ? `<span class="chip">${FIN_METHODS[t.method]}${c ? ' · ' + h(c.name) : ''}</span>${t.group === 'fixa' ? '<span class="tag">fixo</span>' : ''}` : '') +
     (src ? `<span class="chip" title="Saiu do dinheiro de">↳ ${h(src.name)}</span>` : '') + (t.installments > 1 ? `<span class="tag">${t.installment}/${t.installments}</span>` : '');
-  return `<div class="task txrow" data-action="fin-edit" data-id="${t.id}" role="button" tabindex="0" title="Clique para editar"><span class="txdate mono">${t.date.slice(8)}/${t.date.slice(5, 7)}</span><span class="task-txt">${h(t.desc)}</span><span class="task-meta">${chips}<span class="amt ${inc ? 'amt-in' : exp ? '' : 'amt-inv'}">${inc ? '+ ' : exp ? '− ' : ''}${money(t.amount)}</span></span></div>`;
+  return `<div class="task txrow" data-action="fin-edit" data-id="${t.id}" role="button" tabindex="0" title="Clique para editar"><span class="txdate mono">${t.date.slice(8)}/${t.date.slice(5, 7)}</span><span class="task-txt">${h(t.desc)}</span><span class="task-meta">${chips}<span class="amt ${inc ? 'amt-in' : ''}">${inc ? '+ ' : '− '}${money(t.amount)}</span></span></div>`;
 }
 const txList = (s, arr, empty) => arr.length ? arr.map(t => txRow(s, t)).join('') : `<div class="small faint" style="padding:8px 0">${empty}</div>`;
 const bars = (entries, total, color) => entries.length ? entries.map(([k, v]) => `<div style="padding:5px 0"><div class="row small"><span style="flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap">${h(k)}</span><span class="amt">${money(v)}</span><span class="faint mono" style="width:38px;text-align:right">${pct(v, total)}%</span></div>${bar(pct(v, total), color)}</div>`).join('') : '<div class="small faint" style="padding:6px 0">Nada neste mês.</div>';
@@ -90,18 +89,16 @@ function resumo(s, m) {
   const r = F.finReport(s, m), delta = r.prevExp ? Math.round((r.totalExp - r.prevExp) / r.prevExp * 100) : null;
   const pend = m <= F.curMonth() ? F.pendingRecurring(s, m) : [], cards = F.activeCards(s);
   const kpi = (v, l, cls = '', extra = '') => `<div class="kpi"><div class="kpi-v amt ${cls}">${money(v)}</div><div class="kpi-l">${l}</div>${extra}</div>`;
-  const what = p => p.kind === 'receita' ? h(sourceName(s, p.incomeType) || 'entrada') : p.kind === 'investimento' ? 'investimento' : 'despesa fixa · ' + FIN_METHODS[p.method];
+  const what = p => p.kind === 'receita' ? h(sourceName(s, p.incomeType) || 'entrada') : 'despesa fixa · ' + FIN_METHODS[p.method];
   const half = (a, b) => `<div class="grid-half" style="margin-bottom:20px">${a}${b}</div>`;
   const amt = (v, cls = '') => `<span class="amt ${cls}">${money(v)}</span>`;
-  return '<div class="kpis">' + kpi(r.totalInc, 'renda total do mês', 'amt-in') +
+  return '<div class="kpis kpis-3">' + kpi(r.totalInc, 'renda total do mês', 'amt-in') +
     kpi(r.totalExp, 'total de despesas' + (delta !== null ? ` · <span style="color:var(--${delta > 0 ? 'bad' : 'ok'})">${delta > 0 ? '+' : ''}${delta}% vs ${F.monthShort(F.prevMonth(m))}</span>` : '')) +
-    kpi(r.totalInv, 'total investido', 'amt-inv') +
-    `<div class="kpi"><div class="kpi-v amt" style="color:var(--${r.left < 0 ? 'bad' : 'text'})">${money(r.left)}</div><div class="kpi-l">sobra do mês</div>${r.totalInc ? bar(pct(r.totalExp, r.totalInc), r.totalExp > r.totalInc ? 'var(--bad)' : 'var(--accent)', 'margin-top:8px') + `<div class="small faint" style="margin-top:4px">${pct(r.totalExp, r.totalInc)}% da renda em despesas · ${pct(r.totalInv, r.totalInc)}% investido</div>` : ''}</div></div>` +
+    `<div class="kpi"><div class="kpi-v amt" style="color:var(--${r.left < 0 ? 'bad' : 'text'})">${money(r.left)}</div><div class="kpi-l">sobra do mês</div>${r.totalInc ? bar(pct(r.totalExp, r.totalInc), r.totalExp > r.totalInc ? 'var(--bad)' : 'var(--accent)', 'margin-top:8px') + `<div class="small faint" style="margin-top:4px">${pct(r.totalExp, r.totalInc)}% da renda em despesas</div>` : ''}</div></div>` +
     (pend.length ? gap(panel(`Previstos do mês <span class="faint">${pend.length}</span>`, '<button class="btn sm" data-action="rec-launch-all">Lançar todos</button>',
       pend.map(p => `<div class="task recrow"><span class="txdate mono">dia ${F.pad2(p.day)}</span><span class="task-txt">${h(p.desc)} <span class="faint small">· ${what(p)}</span></span><span class="task-meta"><input class="in sm mono" inputmode="decimal" value="${moneyIn(p.amount)}" style="width:96px" aria-label="Valor de ${h(p.desc)} neste mês" title="Ajuste o valor deste mês se mudou"><button class="btn sm primary" data-action="rec-launch" data-id="${p.id}">Lançar</button></span></div>`).join(''), 'tight')) : '') +
     fontes(s, r) +
-    half(panel('Receitas', amt(r.totalInc, 'amt-in'), r.inc.length ? r.bySource.filter(o => o.inc.length).map(o => `<div class="row sec-label">${swatch(o.s.color, 8)}<span style="flex:1">${h(o.s.name)}</span>${amt(o.incTotal)}</div>${txList(s, o.inc)}`).join('') : '<div class="small faint" style="padding:8px 0">Nenhuma entrada lançada neste mês.</div>'),
-      panel('Investimentos', amt(r.totalInv, 'amt-inv'), txList(s, r.inv, 'Nenhum investimento neste mês.'))) +
+    gap(panel('Receitas', amt(r.totalInc, 'amt-in'), r.inc.length ? r.bySource.filter(o => o.inc.length).map(o => `<div class="row sec-label">${swatch(o.s.color, 8)}<span style="flex:1">${h(o.s.name)}</span>${amt(o.incTotal)}</div>${txList(s, o.inc)}`).join('') : '<div class="small faint" style="padding:8px 0">Nenhuma entrada lançada neste mês.</div>')) +
     half(panel('Despesas fixas', amt(r.totalFixed), txList(s, r.fixed, 'Nenhuma despesa fixa. Cadastre as contas do mês em "Fixos".')),
       panel('Despesas variáveis', amt(r.totalVar), `<div class="sec-label">Por categoria</div>${bars(r.byVarCat, r.totalVar)}<div class="sec-label">Lançamentos</div>${txList(s, r.variable, 'Nenhuma despesa variável.')}`)) +
     half(panel('Despesas por forma de pagamento', '', bars(r.byMethod, r.totalExp, 'var(--post)')),
@@ -123,8 +120,8 @@ function fontes(s, r) {
 }
 function lancamentos(s, m, f) {
   const r = F.finReport(s, m), rows = r.tx.filter(t => !f || t.kind === f);
-  return `<div class="panel"><div class="panel-h" style="flex-wrap:wrap">${seg([['', 'Todos'], ['despesa', 'Despesas'], ['receita', 'Receitas'], ['investimento', 'Investimentos']], f, 'fin-filter')}<span class="small faint">${rows.length} lançamento${rows.length === 1 ? '' : 's'}</span></div><div class="panel-b tight">${rows.length ? rows.map(t => txRow(s, t)).join('') : `<div class="empty">Nenhum lançamento em ${F.monthLabel(m)}.</div>`}</div>` +
-    (rows.length && !f ? `<div class="panel-f row small"><span style="flex:1" class="muted">Entradas ${money(r.totalInc)} · saídas ${money(r.totalExp)} · investido ${money(r.totalInv)}</span><span class="amt" style="color:var(--${r.left < 0 ? 'bad' : 'ok'})">${money(r.left)}</span></div>` : '') + '</div>';
+  return `<div class="panel"><div class="panel-h" style="flex-wrap:wrap">${seg([['', 'Todos'], ['despesa', 'Despesas'], ['receita', 'Receitas']], f, 'fin-filter')}<span class="small faint">${rows.length} lançamento${rows.length === 1 ? '' : 's'}</span></div><div class="panel-b tight">${rows.length ? rows.map(t => txRow(s, t)).join('') : `<div class="empty">Nenhum lançamento em ${F.monthLabel(m)}.</div>`}</div>` +
+    (rows.length && !f ? `<div class="panel-f row small"><span style="flex:1" class="muted">Entradas ${money(r.totalInc)} · saídas ${money(r.totalExp)}</span><span class="amt" style="color:var(--${r.left < 0 ? 'bad' : 'ok'})">${money(r.left)}</span></div>` : '') + '</div>';
 }
 function cartoes(s) {
   const cards = F.activeCards(s);
@@ -147,15 +144,15 @@ function cartoes(s) {
 }
 function recorrentes(s) {
   const rs = s.finance.recurring, src = s.finance.incomeSources;
-  const label = r => (r.kind === 'receita' ? 'Entrada · ' + h(sourceName(s, r.incomeType)) : r.kind === 'investimento' ? 'Investimento' : 'Despesa fixa') + ` · dia ${r.day}` + (r.method ? ` · ${FIN_METHODS[r.method]}${getCard(s, r.cardId) ? ' ' + h(getCard(s, r.cardId).name) : ''}` : '') + (r.category ? ' · ' + h(r.category) : '');
+  const label = r => (r.kind === 'receita' ? 'Entrada · ' + h(sourceName(s, r.incomeType)) : 'Despesa fixa') + ` · dia ${r.day}` + (r.method ? ` · ${FIN_METHODS[r.method]}${getCard(s, r.cardId) ? ' ' + h(getCard(s, r.cardId).name) : ''}` : '') + (r.category ? ' · ' + h(r.category) : '');
   const del = (a, id) => `<button class="icon-btn sm" data-action="${a}" data-id="${id}" style="opacity:1" title="Excluir" aria-label="Excluir">${ic('trash', 13)}</button>`;
   const ed = (r, k, val, w, extra) => `<input class="in sm" value="${h(val)}" data-change="rec-edit" data-id="${r.id}" data-k="${k}" style="width:${w}px" ${extra}>`;
   return gap(panel(`Fontes de entrada <span class="faint">${src.length}</span>`, '<span class="small faint">de onde vem seu dinheiro</span>',
     src.map(x => `<div class="step">${swatch(x.color, 12)}<input class="in sm" value="${h(x.name)}" data-change="src-edit" data-id="${x.id}" style="flex:1" aria-label="Nome da fonte">${F.sourceInUse(s, x.id) ? '<span class="small faint">em uso</span>' : src.length > 1 ? del('src-del', x.id) : ''}</div>`).join('') +
     '<form data-action="src-add" class="row" style="margin-top:10px"><input class="in sm" name="name" required maxlength="80" placeholder="Nova fonte · ex: Vendas do digital, Freela, Afiliados" style="flex:1"><button class="btn sm" type="submit">Adicionar</button></form><div class="hint" style="margin:8px 0 0">Você também cria uma fonte nova só de digitar o nome ao lançar uma entrada.</div>')) +
     gap(panel(`Fixos e recorrentes <span class="faint">${rs.length}</span>`, '<span class="small faint">aparecem todo mês em "Previstos" para você confirmar</span>',
-      rs.length ? rs.map(r => `<div class="habit" style="flex-wrap:wrap"><div class="habit-name" style="min-width:160px"><div class="n">${h(r.desc)}</div><div class="s">${label(r)}</div></div>` + ed(r, 'source', sourceName(s, r.kind === 'receita' ? r.incomeType : r.sourceId), 140, `list="fin-sources" placeholder="${r.kind === 'receita' ? 'Fonte' : 'Sai de…'}" title="${r.kind === 'receita' ? 'Fonte desta entrada' : 'Saiu do dinheiro de'}"`) + ed(r, 'amount', moneyIn(r.amount), 100, 'inputmode="decimal" title="Valor"') + ed(r, 'day', r.day, 60, 'type="number" min="1" max="31" title="Dia do mês"') + del('rec-del', r.id) + '</div>').join('') : '<div class="empty">Cadastre aluguel, internet, assinaturas, salário e aportes mensais. Eles aparecem como previstos todo mês.</div>')) +
-    panel(ic('plus', 14) + 'Novo fixo', '', '<form data-action="rec-add"><div class="form-grid">' + field('Tipo', `<select class="in" name="type">${opts([['despesa', 'Despesa fixa'], ['receita', 'Entrada (receita)'], ['investimento', 'Investimento mensal']], 'despesa')}</select>`) + field('Descrição', '<input class="in" name="desc" required maxlength="300" placeholder="Ex: Aluguel, Internet, Spotify">') +
+      rs.length ? rs.map(r => `<div class="habit" style="flex-wrap:wrap"><div class="habit-name" style="min-width:160px"><div class="n">${h(r.desc)}</div><div class="s">${label(r)}</div></div>` + ed(r, 'source', sourceName(s, r.kind === 'receita' ? r.incomeType : r.sourceId), 140, `list="fin-sources" placeholder="${r.kind === 'receita' ? 'Fonte' : 'Sai de…'}" title="${r.kind === 'receita' ? 'Fonte desta entrada' : 'Saiu do dinheiro de'}"`) + ed(r, 'amount', moneyIn(r.amount), 100, 'inputmode="decimal" title="Valor"') + ed(r, 'day', r.day, 60, 'type="number" min="1" max="31" title="Dia do mês"') + del('rec-del', r.id) + '</div>').join('') : '<div class="empty">Cadastre aluguel, internet, assinaturas, salário e outras entradas. Eles aparecem como previstos todo mês.</div>')) +
+    panel(ic('plus', 14) + 'Novo fixo', '', '<form data-action="rec-add"><div class="form-grid">' + field('Tipo', `<select class="in" name="type">${opts([['despesa', 'Despesa fixa'], ['receita', 'Entrada (receita)']], 'despesa')}</select>`) + field('Descrição', '<input class="in" name="desc" required maxlength="300" placeholder="Ex: Aluguel, Internet, Spotify">') +
       field('Valor (R$)', '<input class="in mono" name="amount" inputmode="decimal" required placeholder="0,00">') + field('Dia do mês', '<input class="in" type="number" min="1" max="31" name="day" value="5">') +
       field('Forma de pagamento (despesa)', `<select class="in" name="method">${opts(Object.entries(FIN_METHODS), 'pix')}</select>`) + field('Cartão (se crédito)', `<select class="in" name="cardId">${opts([['', '—']].concat(F.activeCards(s).map(c => [c.id, c.name])), '')}</select>`) +
       field('Fonte · entrada: de onde vem · despesa: sai de', '<input class="in" name="source" list="fin-sources" placeholder="Ex: Salário, Vendas do digital">') + field('Categoria (despesa)', '<input class="in" name="category" list="fin-cats" placeholder="Ex: Moradia">') + `</div>${lists(s)}<button class="btn primary" type="submit">Adicionar fixo</button></form>`);

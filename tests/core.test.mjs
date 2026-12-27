@@ -40,10 +40,9 @@ test('relatório separa tipos, fontes e gastos sem fonte', () => {
   add({ kind: 'receita', desc: 'Salário', amount: 3000, incomeType: 'salario' });
   add({ desc: 'Aluguel', amount: 1000.1, group: 'fixa', sourceId: 'salario' });
   add({ desc: 'Pizza', amount: 50.2, category: 'Lazer' });
-  add({ kind: 'investimento', desc: 'CDB', amount: 500, sourceId: 'salario' });
   const r = F.finReport(s, '2026-05');
-  assert.deepEqual([r.totalInc, r.totalExp, r.totalInv, r.left, r.totalFixed, r.totalVar], [3000, 1050.3, 500, 1449.7, 1000.1, 50.2]);
-  assert.equal(r.bySource[0].left, 1499.9); assert.equal(r.unsourced.length, 1);
+  assert.deepEqual([r.totalInc, r.totalExp, r.left, r.totalFixed, r.totalVar], [3000, 1050.3, 1949.7, 1000.1, 50.2]);
+  assert.equal(r.bySource[0].left, 1999.9); assert.equal(r.unsourced.length, 1);
 });
 test('fixo aparece como previsto até ser lançado, no último dia de meses curtos', () => {
   const s = F.normalize({ finance: { recurring: [{ id: 'r1', kind: 'despesa', desc: 'Aluguel', amount: 900, day: 31, start: '2026-02' }] } });
@@ -57,6 +56,11 @@ test('editar troca o tipo sem deixar restos de parcela', () => {
   const s = withCard(); buy(s, '2026-01-05', 300, 3); const t = s.transactions[0];
   F.editTransaction(s, t.id, { kind: 'despesa', desc: 'y', amount: 80, date: t.date, method: 'pix', group: 'variavel' });
   assert.equal(t.cardId, ''); assert.equal(t.parentId, undefined); assert.equal(F.cardUsed(s, 'c1'), 200);
+});
+test('investimento vindo do Pauta vira despesa e a sobra continua certa', () => {
+  const s = F.normalize({ transactions: [{ id: 'r', kind: 'receita', desc: 'Salário', amount: 1000, date: '2026-04-01' }, { id: 'i', kind: 'investimento', desc: 'CDB', amount: 300, category: 'Tesouro', date: '2026-04-02' }], finance: { recurring: [{ id: 'x', kind: 'investimento', desc: 'Aporte', amount: 100 }] } });
+  assert.deepEqual([s.transactions[1].kind, s.transactions[1].category, s.finance.recurring[0].kind], ['despesa', 'Investimentos', 'despesa']);
+  assert.equal(F.finReport(s, '2026-04').left, 700);
 });
 test('backup do Pauta: só finanças entram, e conteúdo perigoso é limpo', () => {
   const s = F.normalize({ tasks: [{ id: 't' }], habits: [], transactions: [

@@ -159,14 +159,14 @@ details.more[open]>summary{margin-bottom:10px}
 @keyframes tin{from{opacity:0;transform:translateY(-10px) scale(.96)}to{opacity:1;transform:none}}
 /* finanças */
 .amt{font-variant-numeric:tabular-nums;font-weight:600;white-space:nowrap}
-.amt-in{color:var(--ok)} .amt-inv{color:var(--post)}
+.amt-in{color:var(--ok)}
 @container (max-width:540px){.txrow .task-txt{flex-basis:calc(100% - 60px)}.txrow .task-meta{padding-left:50px}}
 .kpi-v.amt{font-size:20px}
 .fin-grid{display:grid;grid-template-columns:minmax(0,2fr) minmax(0,1fr) minmax(0,1fr);gap:0 12px}
 .fin-grid .fg-full{grid-column:1/-1}
-.finform .only-receita,.finform .only-investimento{display:none}
-.finform[data-kind=receita] .only-receita,.finform[data-kind=investimento] .only-investimento{display:flex}
-.finform[data-kind=receita] .only-despesa,.finform[data-kind=investimento] .only-despesa{display:none}
+.finform .only-receita{display:none}
+.finform[data-kind=receita] .only-receita{display:flex}
+.finform[data-kind=receita] .only-despesa{display:none}
 .finform:not([data-method=credito]) .only-credito{display:none}
 .finform .seg button{height:30px;padding:0 14px}
 .txrow{cursor:pointer}
@@ -255,4 +255,5 @@ details.more[open]>summary{margin-bottom:10px}
 .linkbtn{border:0;background:none;padding:4px 0;color:var(--text-2);font-size:12.5px;cursor:pointer;text-decoration:underline;text-underline-offset:3px}
 .msg{font-size:13px;margin:0 0 12px;color:var(--text-2)}
 .msg.bad{color:var(--bad)} .msg.ok{color:var(--ok)}
-.finform[data-kind=investimento] .only-despesa.only-investimento,.finform[data-kind=despesa] .only-despesa.only-investimento{display:flex}
+@media (min-width:921px){.kpis-3{grid-template-columns:repeat(3,minmax(0,1fr))}}
+@media (max-width:920px){.kpis-3>:last-child{grid-column:1/-1}}

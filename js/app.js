@@ -133,7 +133,7 @@ function submitTx(form) {
   if (!d.desc.trim()) return oops('Falta a descrição', 'Escreva o que foi esse lançamento');
   if (!F.isDate(d.date)) return oops('Data inválida', 'Confira o dia do lançamento');
   if (d.kind === 'despesa' && d.method === 'credito' && !d.cardId) return oops('Escolha um cartão', 'Cadastre um cartão na aba Cartões');
-  const data = { kind: d.kind, desc: d.desc, amount, date: d.date, method: d.method, cardId: d.cardId, installments: d.installments, group: d.group, category: d.kind === 'investimento' ? d.where : d.category, incomeType: inc ? F.resolveSource(s, d.incomeSource) : '', sourceId: inc ? '' : F.resolveSource(s, d.paidFrom) };
+  const data = { kind: d.kind, desc: d.desc, amount, date: d.date, method: d.method, cardId: d.cardId, installments: d.installments, group: d.group, category: d.category, incomeType: inc ? F.resolveSource(s, d.incomeSource) : '', sourceId: inc ? '' : F.resolveSource(s, d.paidFrom) };
   if (form.dataset.edit) {
     F.editTransaction(s, form.dataset.edit, data);
     ui.drawer = null; done();
@@ -141,7 +141,7 @@ function submitTx(form) {
   }
   const n = F.addTransaction(s, data);
   ui.drawer = null; ui.month = F.monthOf(d.date); done();
-  toast(inc ? 'Receita adicionada' : d.kind === 'investimento' ? 'Investimento adicionado' : 'Gasto adicionado', `${d.desc.trim()} · ${F.money(amount)}${n > 1 ? ` em ${n}x` : ''}`, inc ? 'var(--ok)' : d.kind === 'investimento' ? 'var(--post)' : 'var(--accent)', 'R$');
+  toast(inc ? 'Receita adicionada' : 'Gasto adicionado', `${d.desc.trim()} · ${F.money(amount)}${n > 1 ? ` em ${n}x` : ''}`, inc ? 'var(--ok)' : 'var(--accent)', 'R$');
 }
 async function importFile(file) {
   if (!file) return;

@@ -2,7 +2,7 @@
 // Não toca na tela nem na rede, por isso dá para testar direto no Node.
 
 export const FIN_METHODS = { dinheiro: 'Dinheiro', pix: 'Pix', debito: 'Débito', credito: 'Crédito' };
-export const FIN_KINDS = { despesa: 'Despesa', receita: 'Receita', investimento: 'Investimento' };
+export const FIN_KINDS = { despesa: 'Despesa', receita: 'Receita' };
 export const FIN_CATS = ['Alimentação', 'Mercado', 'Transporte', 'Moradia', 'Contas da casa', 'Saúde', 'Lazer', 'Educação', 'Assinaturas', 'Compras', 'Trabalho', 'Pets', 'Outros'];
 export const CARD_COLORS = ['#866556', '#2F3A4A', '#7A5C7E', '#4A78A3', '#3E8A5C', '#B5842B', '#C0473D', '#1E1C19'];
 export const SRC_COLORS = ['#3E8A5C', '#4A78A3', '#B5842B', '#7A5C7E', '#4F8A83', '#C0473D', '#866556', '#2F3A4A'];
@@ -58,12 +58,15 @@ export const isDate = v => typeof v === 'string' && isMonth(v.slice(0, 7)) && /^
 const list = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object' && idOk(x.id)) : [];
 const byCreated = (a, b) => a.created - b.created || (a.id < b.id ? -1 : 1);
 
+// Este sistema não tem investimentos. Os que vierem do Pauta viram despesa, para a sobra do mês continuar certa.
+const asExpense = t => t.kind === 'investimento' ? { ...t, kind: 'despesa', category: 'Investimentos' } : t;
+
 // Aceita o estado deste sistema ou um backup do Pauta (de onde só lê finanças).
 // Tudo o que vem de fora passa por aqui, então ids e cores são seguros para a tela.
 export function normalize(raw) {
   const f = (raw && raw.finance) || {};
   const s = { version: 1, transactions: [], finance: { cards: [], recurring: [], incomeSources: [], paidInvoices: {} } };
-  s.transactions = list(raw && raw.transactions).map(t => {
+  s.transactions = list(raw && raw.transactions).map(asExpense).map(t => {
     const kind = FIN_KINDS[t.kind] ? t.kind : 'despesa', exp = kind === 'despesa';
     const method = exp ? (FIN_METHODS[t.method] ? t.method : 'pix') : '';
     const o = {
@@ -82,7 +85,7 @@ export function normalize(raw) {
     id: c.id, name: str(c.name, 80) || 'Cartão', limit: Math.max(0, Number(c.limit) || 0), closingDay: day(c.closingDay), dueDay: day(c.dueDay),
     color: color(c.color, CARD_COLORS[0]), archived: !!c.archived, created: Number(c.created) || i + 1,
   })).sort(byCreated);
-  s.finance.recurring = list(f.recurring).map((r, i) => {
+  s.finance.recurring = list(f.recurring).map(asExpense).map((r, i) => {
     const kind = FIN_KINDS[r.kind] ? r.kind : 'despesa', method = kind === 'despesa' ? (FIN_METHODS[r.method] ? r.method : 'pix') : '';
     return {
       id: r.id, kind, desc: str(r.desc) || 'Sem descrição', amount: cents(Number(r.amount) || 0), day: day(r.day) || 1, method,
@@ -184,17 +187,17 @@ export function launchRecurring(s, r, m, amount) {
 /* ---------- relatório ---------- */
 export function finReport(s, m) {
   const tx = monthTx(s, m), of = k => tx.filter(t => t.kind === k);
-  const inc = of('receita'), exp = of('despesa'), inv = of('investimento'), out = exp.concat(inv);
+  const inc = of('receita'), exp = of('despesa');
   const fixed = exp.filter(t => t.group === 'fixa'), variable = exp.filter(t => t.group !== 'fixa');
   const group = (arr, key) => { const o = new Map(); arr.forEach(t => o.set(key(t), (o.get(key(t)) || 0) + t.amount)); return [...o].sort((a, b) => b[1] - a[1]); };
   const bySource = s.finance.incomeSources.map(x => {
-    const i = inc.filter(t => t.incomeType === x.id), o = out.filter(t => t.sourceId === x.id);
+    const i = inc.filter(t => t.incomeType === x.id), o = exp.filter(t => t.sourceId === x.id);
     return { s: x, inc: i, out: o, incTotal: sum(i), outTotal: sum(o), left: cents(sum(i) - sum(o)) };
   }).filter(o => o.inc.length || o.out.length);
-  const totalInc = sum(inc), totalExp = sum(exp), totalInv = sum(inv);
+  const totalInc = sum(inc), totalExp = sum(exp);
   return {
-    tx, inc, exp, inv, fixed, variable, bySource, unsourced: out.filter(t => !getSource(s, t.sourceId)),
-    totalInc, totalExp, totalInv, left: cents(totalInc - totalExp - totalInv), totalFixed: sum(fixed), totalVar: sum(variable),
+    tx, inc, exp, fixed, variable, bySource, unsourced: exp.filter(t => !getSource(s, t.sourceId)),
+    totalInc, totalExp, left: cents(totalInc - totalExp), totalFixed: sum(fixed), totalVar: sum(variable),
     prevExp: sum(monthTx(s, prevMonth(m)).filter(t => t.kind === 'despesa')),
     byVarCat: group(variable, t => t.category || 'Sem categoria'), byMethod: group(exp, t => FIN_METHODS[t.method] || 'Outro'),
   };

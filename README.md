@@ -1,8 +1,8 @@
 # Finanças
 
-Controle pessoal de gastos, receitas, investimentos e cartões. Funciona no computador e no celular.
+Controle pessoal de gastos, receitas e cartões. Funciona no computador e no celular.
 
-- **Resumo do mês:** renda, despesas, investido, sobra, previstos do mês e quanto resta de cada fonte de entrada.
+- **Resumo do mês:** renda, despesas, sobra, previstos do mês e quanto resta de cada fonte de entrada.
 - **Lançamentos:** dinheiro, Pix, débito ou crédito, com parcelas.
 - **Cartões:** limite disponível e faturas por data de fechamento.
 - **Fixos:** contas e receitas que se repetem todo mês.
@@ -21,7 +21,7 @@ Nenhum lançamento fica neste repositório. Sem a sincronização ligada, os dad
 
 ## Trazer os dados do Pauta
 
-No Pauta, vá em **Configurações > Exportar backup**. Aqui, vá em **Configurações > Importar backup**. Só as finanças são lidas, e importar de novo não duplica nada.
+No Pauta, vá em **Configurações > Exportar backup**. Aqui, vá em **Configurações > Importar backup**. Só as finanças são lidas, e importar de novo não duplica nada. Investimentos do Pauta entram como despesa, na categoria "Investimentos".
 
 ## Rodar no computador
 
