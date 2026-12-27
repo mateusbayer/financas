@@ -85,6 +85,14 @@ async function signOut(el) {
   start();
 }
 
+/* ---------- aplicativo ---------- */
+let installPrompt = null;
+const appState = () => matchMedia('(display-mode: standalone)').matches || navigator.standalone ? 'installed' : installPrompt ? 'ready' : 'manual';
+const refreshConfig = () => { if (bundle && ui.view === 'config') softRender(); };
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); installPrompt = e; refreshConfig(); });
+addEventListener('appinstalled', () => { installPrompt = null; refreshConfig(); });
+navigator.serviceWorker?.register('sw.js').catch(() => { /* sem modo offline neste navegador */ });
+
 /* ---------- tela ---------- */
 const isDark = () => document.documentElement.dataset.theme === 'dark';
 function setTheme(t, keep) { document.documentElement.dataset.theme = t; if (keep) try { localStorage.setItem(THEME, t); } catch { /* sem armazenamento */ } }
@@ -92,7 +100,7 @@ function render() {
   stale = false;
   if (!bundle) { $('#root').innerHTML = V.login(ui.auth, ui.msg); $('#drawer').innerHTML = $('#fab').innerHTML = ''; return; }
   $('#root').innerHTML = V.shell(ui, isDark());
-  $('#main').innerHTML = V.page(bundle.state, ui, { dark: isDark(), cloud: !!cloud, email: cloud && cloud.session()?.user.email });
+  $('#main').innerHTML = V.page(bundle.state, ui, { dark: isDark(), cloud: !!cloud, app: appState(), email: cloud && cloud.session()?.user.email });
   if (ui.drawer && ui.drawer.id && !bundle.state.transactions.some(t => t.id === ui.drawer.id)) ui.drawer = null;
   $('#drawer').innerHTML = ui.drawer ? V.finDrawer(bundle.state, ui.drawer.id, ui.month) : '';
   $('#fab').innerHTML = ui.drawer ? '' : V.fab(ui.view);
@@ -159,6 +167,7 @@ async function importFile(file) {
 const drop = (key, id) => { bundle.state.finance[key] = bundle.state.finance[key].filter(x => x.id !== id); };
 const CLICK = {
   nav(el, d) { ui.view = d.v; ui.drawer = null; render(); scrollTo(0, 0); },
+  async install() { const p = installPrompt; if (!p) return; installPrompt = null; await p.prompt(); render(); },
   theme(el, d) { setTheme(d.v, true); render(); },
   month(el, d) { ui.month = F.shiftMonth(ui.month, Number(d.v)); render(); },
   'month-today'() { ui.month = F.curMonth(); render(); },

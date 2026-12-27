@@ -10,6 +10,14 @@ Controle pessoal de gastos, receitas e cartões. Funciona no computador e no cel
 
 Nenhum lançamento fica neste repositório. Sem a sincronização ligada, os dados ficam só no navegador.
 
+## Instalar como aplicativo
+
+- **Android:** no Chrome, menu de três pontos e **Adicionar à tela inicial**.
+- **iPhone:** no Safari, **Compartilhar** e **Adicionar à Tela de Início**.
+- **Computador:** no Chrome ou Edge, ícone de instalar na barra de endereço.
+
+Depois da primeira abertura, funciona sem internet.
+
 ## Ligar a sincronização
 
 1. Crie um projeto grátis em <https://supabase.com>.
