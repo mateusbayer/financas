@@ -1,0 +1,10 @@
+{
+  "name": "financas",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "start": "node tests/server.mjs local",
+    "start:nuvem": "node tests/server.mjs",
+    "test": "node --test"
+  }
+}
