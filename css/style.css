@@ -9,8 +9,8 @@
   --shadow:0 18px 48px rgba(0,45,32,.22);
   color-scheme:light;
 }
-/* caixas, gaveta e avisos são verdes nos dois temas; no claro, só o fundo da página é branco */
-:root[data-theme="dark"],.panel,.drawer,.toast{
+/* caixas e avisos são verdes nos dois temas; no claro, o fundo da página e a gaveta são brancos */
+:root[data-theme="dark"],.panel,.toast{
   --bg:#00211A;--panel:#002E23;--border:#0F4335;--border-2:#2C5F4F;
   --text:#E8EAE5;--text-2:#B0C4B7;--text-3:#8DA698;
   --accent:var(--leaf);--accent-ink:#00281C;--accent-soft:rgba(150,191,138,.25);
