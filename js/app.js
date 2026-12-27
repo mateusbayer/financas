@@ -252,6 +252,6 @@ addEventListener('storage', e => {
 });
 
 let theme = null; try { theme = localStorage.getItem(THEME); } catch { /* sem armazenamento */ }
-setTheme(theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light'));
+setTheme(theme || 'light');
 if (cloud) readEmailLink();
 start();

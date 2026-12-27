@@ -9,7 +9,8 @@
   --shadow:0 18px 48px rgba(0,45,32,.22);
   color-scheme:light;
 }
-:root[data-theme="dark"]{
+/* caixas, gaveta e avisos são verdes nos dois temas; no claro, só o fundo da página é branco */
+:root[data-theme="dark"],.panel,.drawer,.toast{
   --bg:#00211A;--panel:#002E23;--border:#0F4335;--border-2:#2C5F4F;
   --text:#E8EAE5;--text-2:#B0C4B7;--text-3:#8DA698;
   --accent:var(--leaf);--accent-ink:#00281C;--accent-soft:rgba(150,191,138,.25);
@@ -19,6 +20,7 @@
   color-scheme:dark;
 }
 *{box-sizing:border-box}
+.panel,.drawer,.toast{color:var(--text)}
 html,body{margin:0;padding:0}
 body{background:var(--bg);color:var(--text);font:15px/1.45 'Schibsted Grotesk',system-ui,'Segoe UI',sans-serif;-webkit-font-smoothing:antialiased;min-height:100vh}
 button,input,select{font:inherit;color:inherit}
@@ -188,7 +190,7 @@ details.more[open]>summary{margin-bottom:8px}
 @keyframes slide{from{transform:translateX(24px);opacity:.4}to{transform:none;opacity:1}}
 
 /* login */
-.login{min-height:100vh;display:grid;place-items:center;padding:20px;background:var(--pine)}
+.login{min-height:100vh;display:grid;place-items:center;padding:20px}
 .login-box{width:min(400px,100%);padding:30px}
 .login-box .brand{padding:0 0 22px}
 .login-links{display:flex;justify-content:space-between;gap:10px;margin-top:16px;flex-wrap:wrap}
