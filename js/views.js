@@ -25,11 +25,11 @@ export function shell(ui, dark) {
   const item = n => `<button class="nav-item${ui.view === n.id ? ' active' : ''}" data-action="nav" data-v="${n.id}" title="${n.title}">${ic(n.icon)}<span>${n.label}</span></button>`;
   return `<div id="app"><aside class="side"><div class="brand"><div class="logo">F</div><div class="brand-name">Finanças</div></div>
     <nav class="nav-group">${NAV.map(item).join('')}</nav>
-    <div class="side-foot">${item({ id: 'config', label: 'Configurações', title: 'Configurações', icon: 'settings' })}
+    <div class="side-foot">${item({ id: 'config', label: 'Ajustes', title: 'Configurações', icon: 'settings' })}
     <button class="nav-item" data-action="theme" data-v="${dark ? 'light' : 'dark'}" title="Tema">${ic(dark ? 'sun' : 'moon')}<span>${dark ? 'Modo claro' : 'Modo escuro'}</span></button>
     <div id="save-ind" class="save-ind" role="status"></div></div></aside><main><div class="page" id="main"></div></main></div>`;
 }
-export const fab = () => `<button class="fab" data-action="fin-open" title="Lançar gasto ou receita" aria-label="Lançar gasto ou receita"><span>R$</span>${ic('plus', 14)}</button>`;
+export const fab = view => `<button class="fab${view === 'resumo' || view === 'lancamentos' ? ' side-form' : ''}" data-action="fin-open">${ic('plus', 18)}Lançar</button>`;
 
 function lists(s, m) {
   const left = new Map(m ? F.finReport(s, m).bySource.map(o => [o.s.id, o.left]) : []);
@@ -55,10 +55,10 @@ export function finForm(s, tx, m) {
     field('Tipo de gasto', `<select class="in" name="group">${opts([['variavel', 'Variável'], ['fixa', 'Fixo']], tx ? tx.group : 'variavel')}</select>`, 'only-despesa') +
     field('Categoria', `<input class="in" name="category" list="fin-cats" placeholder="Ex: Alimentação" value="${h(cats)}">`, 'only-despesa') +
     field('Fonte da entrada', `<input class="in" name="incomeSource" list="fin-sources" placeholder="Ex: Salário, Vendas do digital" value="${h(tx && k === 'receita' ? sourceName(s, tx.incomeType) : '')}" autocomplete="off">`, 'only-receita') +
-    field('Saiu do dinheiro de', `<input class="in" name="paidFrom" list="fin-sources" placeholder="Opcional · ex: Salário" value="${h(tx && k !== 'receita' ? sourceName(s, tx.sourceId) : '')}" autocomplete="off">`, 'only-despesa') +
+    field('Saiu do dinheiro de', `<input class="in" name="paidFrom" list="fin-sources" placeholder="Opcional · ex: Salário" value="${h(tx && k !== 'receita' ? sourceName(s, tx.sourceId) : '')}" autocomplete="off">`, 'only-despesa fg-from') +
     `</div>${lists(s, tx ? F.monthOf(tx.date) : m)}<div class="row wrap" style="margin-top:4px">` +
     (tx ? `<button type="button" class="btn danger" data-action="fin-del" data-id="${tx.id}">${ic('trash', 14)}Excluir</button>${tx.parentId ? `<button type="button" class="btn ghost danger" data-action="fin-del-all" data-id="${tx.id}">Excluir todas as parcelas</button>` : ''}` : '') +
-    `<span class="spacer"></span><button class="btn primary" type="submit">${tx ? 'Salvar' : ic('plus', 14) + 'Adicionar'}</button></div></form>`;
+    `<span class="spacer"></span><button class="btn primary" type="submit">${tx ? 'Salvar' : 'Lançar'}</button></div></form>`;
 }
 export function finDrawer(s, id, m) {
   const t = s.transactions.find(x => x.id === id) || null;
@@ -80,21 +80,28 @@ export function page(s, ui, cfg) {
   if (ui.view === 'cartoes') return pageHead('Cartões', 'Limites, faturas e crédito disponível') + cartoes(s);
   if (ui.view === 'recorrentes') return pageHead('Fixos e recorrentes', 'Contas e receitas que se repetem todo mês') + recorrentes(s);
   const m = ui.month;
-  const nav = `<div class="row"><button class="icon-btn" data-action="month" data-v="-1" title="Mês anterior" aria-label="Mês anterior">${ic('left')}</button><span style="font-weight:600;min-width:120px;text-align:center">${F.monthLabel(m)}</span><button class="icon-btn" data-action="month" data-v="1" title="Próximo mês" aria-label="Próximo mês">${ic('right')}</button>${m !== F.curMonth() ? '<button class="btn sm" data-action="month-today">Hoje</button>' : ''}</div>`;
-  return pageHead(ui.view === 'resumo' ? 'Resumo do mês' : 'Lançamentos', F.monthLabel(m), nav) +
-    gap(panel(ic('plus', 14) + 'Lançamento rápido', '<span class="small faint">dinheiro, pix, débito ou crédito</span>', finForm(s, null, m))) +
-    (ui.view === 'resumo' ? resumo(s, m) : lancamentos(s, m, ui.filter));
+  const nav = `<div class="row month-nav"><button class="icon-btn" data-action="month" data-v="-1" title="Mês anterior" aria-label="Mês anterior">${ic('left')}</button>${ui.view === 'resumo' ? '' : `<b>${F.monthLabel(m)}</b>`}<button class="icon-btn" data-action="month" data-v="1" title="Próximo mês" aria-label="Próximo mês">${ic('right')}</button>${m !== F.curMonth() ? '<button class="btn sm" data-action="month-today">Voltar para hoje</button>' : ''}</div>`;
+  return pageHead(ui.view === 'resumo' ? F.monthLabel(m) : 'Lançamentos', '', nav) +
+    `<div class="with-form"><div>${ui.view === 'resumo' ? resumo(s, m) : lancamentos(s, m, ui.filter)}</div><aside class="form-col">${panel('Novo lançamento', '', finForm(s, null, m))}</aside></div>`;
+}
+// A renda do mês dividida em três faixas sobrepostas: fixas, variáveis e o que sobrou.
+function faixa(r, m) {
+  const over = r.left < 0, base = Math.max(r.totalInc, r.totalExp), delta = r.prevExp ? Math.round((r.totalExp - r.prevExp) / r.prevExp * 100) : null;
+  const seg = (cls, label, v) => v > 0 ? `<div class="${cls}" style="flex:${Math.max(v / base, .01)} 1 0"><span>${label}</span><b>${money(v)}</b></div>` : '';
+  const note = !base ? 'Lance uma entrada ou um gasto para ver para onde vai o dinheiro do mês.'
+    : over ? `Você gastou ${money(-r.left)} a mais do que entrou.` : `${pct(r.totalExp, r.totalInc)}% da renda já foi gasta.`;
+  return `<section class="panel flow"><div class="flow-top"><div class="flow-main"><span class="muted">${over ? 'Faltou no mês' : 'Sobra do mês'}</span><span class="amt"${over ? ' style="color:var(--bad)"' : ''}>${money(Math.abs(r.left))}</span></div>` +
+    `<div class="flow-side"><div class="flow-num"><span class="small muted">Renda</span><span class="amt">${money(r.totalInc)}</span></div><div class="flow-num"><span class="small muted">Despesas</span><span class="amt">${money(r.totalExp)}</span></div></div></div>` +
+    (base ? `<div class="strip">${seg('s-fix', 'Fixas', r.totalFixed)}${seg('s-var', 'Variáveis', r.totalVar)}${seg('s-left', 'Sobra', r.left)}</div>` : '') +
+    `<p class="flow-note">${note}${delta !== null ? ` Despesas ${delta === 0 ? 'iguais às' : `${Math.abs(delta)}% ${delta > 0 ? 'acima' : 'abaixo'} das`} de ${F.monthName(F.prevMonth(m))}.` : ''}</p></section>`;
 }
 function resumo(s, m) {
-  const r = F.finReport(s, m), delta = r.prevExp ? Math.round((r.totalExp - r.prevExp) / r.prevExp * 100) : null;
+  const r = F.finReport(s, m);
   const pend = m <= F.curMonth() ? F.pendingRecurring(s, m) : [], cards = F.activeCards(s);
-  const kpi = (v, l, cls = '', extra = '') => `<div class="kpi"><div class="kpi-v amt ${cls}">${money(v)}</div><div class="kpi-l">${l}</div>${extra}</div>`;
   const what = p => p.kind === 'receita' ? h(sourceName(s, p.incomeType) || 'entrada') : 'despesa fixa · ' + FIN_METHODS[p.method];
   const half = (a, b) => `<div class="grid-half" style="margin-bottom:20px">${a}${b}</div>`;
   const amt = (v, cls = '') => `<span class="amt ${cls}">${money(v)}</span>`;
-  return '<div class="kpis kpis-3">' + kpi(r.totalInc, 'renda total do mês', 'amt-in') +
-    kpi(r.totalExp, 'total de despesas' + (delta !== null ? ` · <span style="color:var(--${delta > 0 ? 'bad' : 'ok'})">${delta > 0 ? '+' : ''}${delta}% vs ${F.monthShort(F.prevMonth(m))}</span>` : '')) +
-    `<div class="kpi"><div class="kpi-v amt" style="color:var(--${r.left < 0 ? 'bad' : 'text'})">${money(r.left)}</div><div class="kpi-l">sobra do mês</div>${r.totalInc ? bar(pct(r.totalExp, r.totalInc), r.totalExp > r.totalInc ? 'var(--bad)' : 'var(--accent)', 'margin-top:8px') + `<div class="small faint" style="margin-top:4px">${pct(r.totalExp, r.totalInc)}% da renda em despesas</div>` : ''}</div></div>` +
+  return faixa(r, m) +
     (pend.length ? gap(panel(`Previstos do mês <span class="faint">${pend.length}</span>`, '<button class="btn sm" data-action="rec-launch-all">Lançar todos</button>',
       pend.map(p => `<div class="task recrow"><span class="txdate mono">dia ${F.pad2(p.day)}</span><span class="task-txt">${h(p.desc)} <span class="faint small">· ${what(p)}</span></span><span class="task-meta"><input class="in sm mono" inputmode="decimal" value="${moneyIn(p.amount)}" style="width:96px" aria-label="Valor de ${h(p.desc)} neste mês" title="Ajuste o valor deste mês se mudou"><button class="btn sm primary" data-action="rec-launch" data-id="${p.id}">Lançar</button></span></div>`).join(''), 'tight')) : '') +
     fontes(s, r) +
@@ -104,7 +111,7 @@ function resumo(s, m) {
     half(panel('Despesas por forma de pagamento', '', bars(r.byMethod, r.totalExp, 'var(--post)')),
       panel('Cartões no mês', '<button class="btn sm ghost" data-action="nav" data-v="cartoes">Ver cartões</button>', cards.length ? cards.map(c => {
         const used = F.cardUsed(s, c.id), p = pct(used, c.limit), cur = F.invoiceMonth(c, F.todayISO());
-        return `<div style="padding:6px 0"><div class="row small">${swatch(c.color)}<span style="flex:1">${h(c.name)} <span class="faint">· gasto no mês ${money(F.sum(r.exp.filter(t => t.cardId === c.id)))}</span></span>${amt(c.limit - used)}</div>${bar(p, p >= 80 ? 'var(--bad)' : c.color)}<div class="small faint" style="margin-top:2px">${p}% do limite usado · fatura atual (${F.monthShort(cur)}) ${money(F.cardInvoice(s, c.id, cur))}</div></div>`;
+        return `<div style="padding:6px 0"><div class="row small">${swatch(c.color)}<span style="flex:1">${h(c.name)} <span class="faint">· gasto no mês ${money(F.sum(r.exp.filter(t => t.cardId === c.id)))}</span></span>${amt(c.limit - used)}</div>${bar(p, p >= 80 ? 'var(--bad)' : 'var(--accent)')}<div class="small faint" style="margin-top:2px">${p}% do limite usado · fatura atual (${F.monthShort(cur)}) ${money(F.cardInvoice(s, c.id, cur))}</div></div>`;
       }).join('') : '<div class="small faint">Nenhum cartão cadastrado.</div>')) +
     `<div class="row"><span class="spacer"></span><button class="btn sm" data-action="fin-export">${ic('report', 14)}Exportar mês (.csv)</button></div>`;
 }
@@ -133,13 +140,13 @@ function cartoes(s) {
     const rows = [...months].sort().map(mm => ({ mm, v: F.cardInvoice(s, c.id, mm), paid: F.invoicePaid(s, c.id, mm) })).filter(o => o.v > 0 || o.mm === cur);
     const edit = (label, k, val, extra) => field(label, `<input class="in sm" value="${h(val)}" data-change="card-edit" data-id="${c.id}" data-k="${k}" ${extra || ''}>`);
     const days = 'type="number" min="1" max="31"';
-    return `<div class="panel ccard"><div class="ccard-top" style="background-color:${c.color}"><div><div class="ccard-name">${h(c.name)}</div><div class="ccard-sub">fecha dia ${c.closingDay || '—'} · vence dia ${c.dueDay || '—'}</div></div><div style="text-align:right"><div class="ccard-sub">disponível</div><div class="ccard-avail">${money(c.limit - used)}</div></div></div><div class="panel-b"><div class="row small"><span style="flex:1">Usado ${money(used)} de ${money(c.limit)}</span><span class="mono" style="color:var(--${hot ? 'bad' : 'text-3'})">${p}%</span></div>${bar(p, hot ? 'var(--bad)' : c.color, 'margin:6px 0 12px')}<div class="sec-label">Faturas</div>` +
+    return `<div class="panel ccard"><div class="ccard-top" style="background-color:${c.color}"><div><div class="ccard-name">${h(c.name)}</div><div class="ccard-sub">fecha dia ${c.closingDay || '—'} · vence dia ${c.dueDay || '—'}</div></div><div style="text-align:right"><div class="ccard-sub">disponível</div><div class="ccard-avail">${money(c.limit - used)}</div></div></div><div class="panel-b"><div class="row small"><span style="flex:1">Usado ${money(used)} de ${money(c.limit)}</span><span class="mono" style="color:var(--${hot ? 'bad' : 'text-3'})">${p}%</span></div>${bar(p, hot ? 'var(--bad)' : 'var(--accent)', 'margin:6px 0 12px')}<div class="sec-label">Faturas</div>` +
       rows.map(o => { const st = o.paid ? 'paga' : o.mm < cur ? 'fechada' : o.mm === cur ? 'aberta' : 'próxima'; return `<div class="step"><span class="t">${F.cap(F.monthName(o.mm))}${o.mm.slice(0, 4) !== cur.slice(0, 4) ? ' ' + o.mm.slice(0, 4) : ''} <span class="tag ${o.paid ? 'ok' : st === 'fechada' ? 'warn' : ''}">${st}</span></span><span class="amt">${money(o.v)}</span>${o.v > 0 || o.paid ? `<button class="btn sm ${o.paid ? 'ghost' : ''}" data-action="card-paid" data-id="${c.id}" data-m="${o.mm}">${o.paid ? 'Desfazer' : 'Marcar paga'}</button>` : ''}</div>`; }).join('') +
       `<div class="hint" style="margin:8px 0 0">O limite volta quando você marca a fatura como paga. Compras parceladas ocupam o limite até a última parcela ser paga.</div><details class="more" style="margin-top:8px"><summary>${ic('settings', 13)}Editar cartão</summary><div class="form-grid">` +
       edit('Nome', 'name', c.name) + edit('Limite (R$)', 'limit', moneyIn(c.limit), 'inputmode="decimal"') + edit('Dia de fechamento', 'closingDay', c.closingDay, days) + edit('Dia de vencimento', 'dueDay', c.dueDay, days) +
       `<div class="field full"><span>Cor</span><div class="row wrap" style="gap:6px">${F.CARD_COLORS.map(col => `<button type="button" class="cpick${col === c.color ? ' on' : ''}" style="background:${col}" data-action="card-color" data-id="${c.id}" data-v="${col}" aria-label="Cor ${col}"></button>`).join('')}</div></div></div><button class="btn sm danger" data-action="card-del" data-id="${c.id}">${ic('trash', 13)}Excluir cartão</button></details></div></div>`;
   }).join('')}</div>` : '<div class="empty" style="padding:24px">Nenhum cartão ainda. Cadastre abaixo para acompanhar limite e faturas.</div>') +
-    panel(ic('plus', 14) + 'Novo cartão', '', '<form data-action="card-add"><div class="form-grid">' + field('Nome do cartão', '<input class="in" name="name" required maxlength="80" placeholder="Ex: Nubank, Inter, C6">') + field('Limite de crédito (R$)', '<input class="in mono" name="limit" inputmode="decimal" required placeholder="0,00">') +
+    panel('Novo cartão', '', '<form data-action="card-add"><div class="form-grid">' + field('Nome do cartão', '<input class="in" name="name" required maxlength="80" placeholder="Ex: Nubank, Inter, C6">') + field('Limite de crédito (R$)', '<input class="in mono" name="limit" inputmode="decimal" required placeholder="0,00">') +
       field('Dia de fechamento da fatura', '<input class="in" type="number" min="1" max="31" name="closingDay" placeholder="Ex: 3">') + field('Dia de vencimento', '<input class="in" type="number" min="1" max="31" name="dueDay" placeholder="Ex: 10">') + '</div><div class="hint">Compras feitas depois do dia de fechamento entram na fatura do mês seguinte.</div><button class="btn primary" type="submit">Cadastrar cartão</button></form>');
 }
 function recorrentes(s) {
@@ -152,7 +159,7 @@ function recorrentes(s) {
     '<form data-action="src-add" class="row" style="margin-top:10px"><input class="in sm" name="name" required maxlength="80" placeholder="Nova fonte · ex: Vendas do digital, Freela, Afiliados" style="flex:1"><button class="btn sm" type="submit">Adicionar</button></form><div class="hint" style="margin:8px 0 0">Você também cria uma fonte nova só de digitar o nome ao lançar uma entrada.</div>')) +
     gap(panel(`Fixos e recorrentes <span class="faint">${rs.length}</span>`, '<span class="small faint">aparecem todo mês em "Previstos" para você confirmar</span>',
       rs.length ? rs.map(r => `<div class="habit" style="flex-wrap:wrap"><div class="habit-name" style="min-width:160px"><div class="n">${h(r.desc)}</div><div class="s">${label(r)}</div></div>` + ed(r, 'source', sourceName(s, r.kind === 'receita' ? r.incomeType : r.sourceId), 140, `list="fin-sources" placeholder="${r.kind === 'receita' ? 'Fonte' : 'Sai de…'}" title="${r.kind === 'receita' ? 'Fonte desta entrada' : 'Saiu do dinheiro de'}"`) + ed(r, 'amount', moneyIn(r.amount), 100, 'inputmode="decimal" title="Valor"') + ed(r, 'day', r.day, 60, 'type="number" min="1" max="31" title="Dia do mês"') + del('rec-del', r.id) + '</div>').join('') : '<div class="empty">Cadastre aluguel, internet, assinaturas, salário e outras entradas. Eles aparecem como previstos todo mês.</div>')) +
-    panel(ic('plus', 14) + 'Novo fixo', '', '<form data-action="rec-add"><div class="form-grid">' + field('Tipo', `<select class="in" name="type">${opts([['despesa', 'Despesa fixa'], ['receita', 'Entrada (receita)']], 'despesa')}</select>`) + field('Descrição', '<input class="in" name="desc" required maxlength="300" placeholder="Ex: Aluguel, Internet, Spotify">') +
+    panel('Novo fixo', '', '<form data-action="rec-add"><div class="form-grid">' + field('Tipo', `<select class="in" name="type">${opts([['despesa', 'Despesa fixa'], ['receita', 'Entrada (receita)']], 'despesa')}</select>`) + field('Descrição', '<input class="in" name="desc" required maxlength="300" placeholder="Ex: Aluguel, Internet, Spotify">') +
       field('Valor (R$)', '<input class="in mono" name="amount" inputmode="decimal" required placeholder="0,00">') + field('Dia do mês', '<input class="in" type="number" min="1" max="31" name="day" value="5">') +
       field('Forma de pagamento (despesa)', `<select class="in" name="method">${opts(Object.entries(FIN_METHODS), 'pix')}</select>`) + field('Cartão (se crédito)', `<select class="in" name="cardId">${opts([['', '—']].concat(F.activeCards(s).map(c => [c.id, c.name])), '')}</select>`) +
       field('Fonte · entrada: de onde vem · despesa: sai de', '<input class="in" name="source" list="fin-sources" placeholder="Ex: Salário, Vendas do digital">') + field('Categoria (despesa)', '<input class="in" name="category" list="fin-cats" placeholder="Ex: Moradia">') + `</div>${lists(s)}<button class="btn primary" type="submit">Adicionar fixo</button></form>`);

@@ -4,8 +4,8 @@
 export const FIN_METHODS = { dinheiro: 'Dinheiro', pix: 'Pix', debito: 'Débito', credito: 'Crédito' };
 export const FIN_KINDS = { despesa: 'Despesa', receita: 'Receita' };
 export const FIN_CATS = ['Alimentação', 'Mercado', 'Transporte', 'Moradia', 'Contas da casa', 'Saúde', 'Lazer', 'Educação', 'Assinaturas', 'Compras', 'Trabalho', 'Pets', 'Outros'];
-export const CARD_COLORS = ['#866556', '#2F3A4A', '#7A5C7E', '#4A78A3', '#3E8A5C', '#B5842B', '#C0473D', '#1E1C19'];
-export const SRC_COLORS = ['#3E8A5C', '#4A78A3', '#B5842B', '#7A5C7E', '#4F8A83', '#C0473D', '#866556', '#2F3A4A'];
+export const CARD_COLORS = ['#00412E', '#4B7D40', '#24556B', '#5B4A78', '#8A3B4A', '#8A5A1C', '#3A4A44', '#111A16'];
+export const SRC_COLORS = ['#2E8560', '#96BF8A', '#D1A13D', '#4F8FA8', '#7D8F84', '#8E6BA8', '#C46A55', '#5C7A3C'];
 export const MONTHS = ['janeiro', 'fevereiro', 'março', 'abril', 'maio', 'junho', 'julho', 'agosto', 'setembro', 'outubro', 'novembro', 'dezembro'];
 export const MON_S = ['jan', 'fev', 'mar', 'abr', 'mai', 'jun', 'jul', 'ago', 'set', 'out', 'nov', 'dez'];
 
@@ -95,7 +95,7 @@ export function normalize(raw) {
   }).sort(byCreated);
   s.finance.incomeSources = list(f.incomeSources).map((x, i) => ({ id: x.id, name: str(x.name, 80) || 'Fonte', color: color(x.color, SRC_COLORS[4]), created: Number(x.created) || i + 1 })).sort(byCreated);
   const src = s.finance.incomeSources;
-  if (!src.length) src.push({ id: 'salario', name: 'Salário', color: '#3E8A5C', created: 1 }, { id: 'extra', name: 'Renda extra', color: '#4A78A3', created: 2 });
+  if (!src.length) src.push({ id: 'salario', name: 'Salário', color: SRC_COLORS[0], created: 1 }, { id: 'extra', name: 'Renda extra', color: SRC_COLORS[1], created: 2 });
   // toda entrada precisa de uma fonte que exista, senão some do detalhamento
   s.transactions.concat(s.finance.recurring).forEach(t => ensureSource(s, t.incomeType));
   src.sort(byCreated);

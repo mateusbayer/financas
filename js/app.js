@@ -95,7 +95,7 @@ function render() {
   $('#main').innerHTML = V.page(bundle.state, ui, { dark: isDark(), cloud: !!cloud, email: cloud && cloud.session()?.user.email });
   if (ui.drawer && ui.drawer.id && !bundle.state.transactions.some(t => t.id === ui.drawer.id)) ui.drawer = null;
   $('#drawer').innerHTML = ui.drawer ? V.finDrawer(bundle.state, ui.drawer.id, ui.month) : '';
-  $('#fab').innerHTML = ui.drawer ? '' : V.fab();
+  $('#fab').innerHTML = ui.drawer ? '' : V.fab(ui.view);
   setStatus(status);
 }
 // Mudança vinda de outro aparelho não apaga o que está sendo digitado.

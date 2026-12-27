@@ -68,6 +68,6 @@ test('backup do Pauta: só finanças entram, e conteúdo perigoso é limpo', () 
     { id: 'b"><img src=x>', kind: 'despesa', desc: 'x', amount: 1, date: '2026-04-01' }, { id: 'c', kind: 'despesa', desc: 'x', amount: 1, date: '2026-02-31' }],
     finance: { cards: [{ id: 'k', name: 'K', color: 'red;x:url(//e)', limit: '500' }], paidInvoices: { 'k:2026-04': '2026-04-10', 'lixo': 1 } } });
   assert.equal(s.tasks, undefined); assert.deepEqual(s.transactions.map(t => t.id), ['a']);
-  assert.ok(F.getSource(s, 'zz')); assert.equal(s.finance.cards[0].color, '#866556'); assert.deepEqual(Object.keys(s.finance.paidInvoices), ['k:2026-04']);
+  assert.ok(F.getSource(s, 'zz')); assert.equal(s.finance.cards[0].color, F.CARD_COLORS[0]); assert.deepEqual(Object.keys(s.finance.paidInvoices), ['k:2026-04']);
   assert.deepEqual(F.normalize(s), s);
 });
