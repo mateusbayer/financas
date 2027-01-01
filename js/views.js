@@ -84,15 +84,16 @@ export function page(s, ui, cfg) {
   return pageHead(ui.view === 'resumo' ? F.monthLabel(m) : 'Lançamentos', '', nav) +
     `<div class="with-form"><div>${ui.view === 'resumo' ? resumo(s, m) : lancamentos(s, m, ui.filter)}</div><aside class="form-col">${panel('Novo lançamento', '', finForm(s, null, m))}</aside></div>`;
 }
-// A renda do mês dividida em três faixas sobrepostas: fixas, variáveis e o que sobrou.
+// O dinheiro disponível no mês em três faixas sobrepostas: fixas, variáveis e o que ainda resta.
 function faixa(r, m) {
-  const over = r.left < 0, base = Math.max(r.totalInc, r.totalExp), delta = r.prevExp ? Math.round((r.totalExp - r.prevExp) / r.prevExp * 100) : null;
+  const over = r.balance < 0, base = r.totalExp + Math.max(r.balance, 0), delta = r.prevExp && r.totalExp ? Math.round((r.totalExp - r.prevExp) / r.prevExp * 100) : null;
   const seg = (cls, label, v) => v > 0 ? `<div class="${cls}" style="flex:${Math.max(v / base, .01)} 1 0"><span>${label}</span><b>${money(v)}</b></div>` : '';
-  const note = !base ? 'Lance uma entrada ou um gasto para ver para onde vai o dinheiro do mês.'
-    : over ? `Você gastou ${money(-r.left)} a mais do que entrou.` : `${pct(r.totalExp, r.totalInc)}% da renda já foi gasta.`;
-  return `<section class="panel flow"><div class="flow-top"><div class="flow-main"><span class="muted">${over ? 'Faltou no mês' : 'Sobra do mês'}</span><span class="amt"${over ? ' style="color:var(--bad)"' : ''}>${money(Math.abs(r.left))}</span></div>` +
-    `<div class="flow-side"><div class="flow-num"><span class="small muted">Renda</span><span class="amt">${money(r.totalInc)}</span></div><div class="flow-num"><span class="small muted">Despesas</span><span class="amt">${money(r.totalExp)}</span></div></div></div>` +
-    (base ? `<div class="strip">${seg('s-fix', 'Fixas', r.totalFixed)}${seg('s-var', 'Variáveis', r.totalVar)}${seg('s-left', 'Sobra', r.left)}</div>` : '') +
+  const note = over ? `Você gastou ${money(-r.balance)} a mais do que tinha.`
+    : !base ? 'Lance uma entrada ou um gasto para ver para onde vai o seu dinheiro.'
+    : !r.totalExp ? 'Nenhum gasto neste mês até agora.' : `${pct(r.totalExp, base)}% do dinheiro disponível já foi gasto.`;
+  return `<section class="panel flow"><div class="flow-top"><div class="flow-main"><span class="muted">Seu dinheiro</span><span class="amt"${over ? ' style="color:var(--bad)"' : ''}>${money(r.balance)}</span></div>` +
+    `<div class="flow-side">${r.before ? `<div class="flow-num"><span class="small muted">Saldo anterior</span><span class="amt">${money(r.before)}</span></div>` : ''}<div class="flow-num"><span class="small muted">Renda</span><span class="amt">${money(r.totalInc)}</span></div><div class="flow-num"><span class="small muted">Despesas</span><span class="amt">${money(r.totalExp)}</span></div></div></div>` +
+    (base ? `<div class="strip">${seg('s-fix', 'Fixas', r.totalFixed)}${seg('s-var', 'Variáveis', r.totalVar)}${seg('s-left', 'Seu dinheiro', r.balance)}</div>` : '') +
     `<p class="flow-note">${note}${delta !== null ? ` Despesas ${delta === 0 ? 'iguais às' : `${Math.abs(delta)}% ${delta > 0 ? 'acima' : 'abaixo'} das`} de ${F.monthName(F.prevMonth(m))}.` : ''}</p></section>`;
 }
 function resumo(s, m) {
@@ -116,19 +117,20 @@ function resumo(s, m) {
     `<div class="row"><span class="spacer"></span><button class="btn sm" data-action="fin-export">${ic('report', 14)}Exportar mês (.csv)</button></div>`;
 }
 function fontes(s, r) {
-  if (!r.bySource.length && !r.unsourced.length) return '';
+  if (!r.bySource.length && !r.unsourced.length && !r.unsourcedBefore) return '';
   return gap(panel('De onde veio, para onde foi', '<span class="small faint">entradas de cada fonte e o que já saiu delas</span>',
     (r.bySource.length ? `<div class="srcgrid">${r.bySource.map(o => {
-      const over = o.left < 0, p = o.incTotal ? pct(o.outTotal, o.incTotal) : 100;
-      return `<div class="src"><div class="row">${swatch(o.s.color)}<b style="flex:1">${h(o.s.name)}</b><span class="amt" style="color:var(--${over ? 'bad' : 'text'})">${money(o.left)}</span></div><div class="small muted" style="margin:3px 0 6px">entrou ${money(o.incTotal)} · saiu ${money(o.outTotal)} · ${over ? '<span style="color:var(--bad)">passou do que entrou</span>' : 'sobra'}</div>${bar(p, over ? 'var(--bad)' : o.s.color, '')}` +
+      const over = o.left < 0, had = o.before + o.incTotal, p = had > 0 ? pct(o.outTotal, had) : 100;
+      return `<div class="src"><div class="row">${swatch(o.s.color)}<b style="flex:1">${h(o.s.name)}</b><span class="amt" style="color:var(--${over ? 'bad' : 'text'})">${money(o.left)}</span></div><div class="small muted" style="margin:3px 0 6px">${o.before ? `tinha ${money(o.before)} · ` : ''}entrou ${money(o.incTotal)} · saiu ${money(o.outTotal)} · ${over ? '<span style="color:var(--bad)">passou do que tinha</span>' : 'resta o valor acima'}</div>${bar(p, over ? 'var(--bad)' : o.s.color, '')}` +
         (o.out.length ? `<details class="more" style="margin-top:6px"><summary>${o.out.length} gasto${o.out.length > 1 ? 's' : ''} com esse dinheiro</summary>${txList(s, o.out)}</details>` : '') + '</div>';
     }).join('')}</div>` : '') +
-    (r.unsourced.length ? `<div class="row small" style="margin-top:12px"><span style="flex:1" class="muted">Gastos sem fonte informada: ${r.unsourced.length} · <span class="faint">clique num lançamento e preencha "Saiu do dinheiro de"</span></span><span class="amt">${money(F.sum(r.unsourced))}</span></div>` : '')));
+    (r.unsourced.length ? `<div class="row small" style="margin-top:12px"><span style="flex:1" class="muted">Gastos sem fonte informada: ${r.unsourced.length} · <span class="faint">clique num lançamento e preencha "Saiu do dinheiro de"</span></span><span class="amt">${money(F.sum(r.unsourced))}</span></div>` : '') +
+    (r.unsourcedBefore ? `<div class="row small" style="margin-top:6px"><span style="flex:1" class="muted">Sem fonte informada, de meses anteriores</span><span class="amt">${money(r.unsourcedBefore)}</span></div>` : '')));
 }
 function lancamentos(s, m, f) {
   const r = F.finReport(s, m), rows = r.tx.filter(t => !f || t.kind === f);
   return `<div class="panel"><div class="panel-h" style="flex-wrap:wrap">${seg([['', 'Todos'], ['despesa', 'Despesas'], ['receita', 'Receitas']], f, 'fin-filter')}<span class="small faint">${rows.length} lançamento${rows.length === 1 ? '' : 's'}</span></div><div class="panel-b tight">${rows.length ? rows.map(t => txRow(s, t)).join('') : `<div class="empty">Nenhum lançamento em ${F.monthLabel(m)}.</div>`}</div>` +
-    (rows.length && !f ? `<div class="panel-f row small"><span style="flex:1" class="muted">Entradas ${money(r.totalInc)} · saídas ${money(r.totalExp)}</span><span class="amt" style="color:var(--${r.left < 0 ? 'bad' : 'ok'})">${money(r.left)}</span></div>` : '') + '</div>';
+    (rows.length && !f ? `<div class="panel-f row small"><span style="flex:1" class="muted">Entradas ${money(r.totalInc)} · saídas ${money(r.totalExp)}</span><span class="muted">Seu dinheiro</span><span class="amt" style="color:var(--${r.balance < 0 ? 'bad' : 'ok'})">${money(r.balance)}</span></div>` : '') + '</div>';
 }
 function cartoes(s) {
   const cards = F.activeCards(s);

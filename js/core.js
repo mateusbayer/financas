@@ -58,7 +58,7 @@ export const isDate = v => typeof v === 'string' && isMonth(v.slice(0, 7)) && /^
 const list = v => Array.isArray(v) ? v.filter(x => x && typeof x === 'object' && idOk(x.id)) : [];
 const byCreated = (a, b) => a.created - b.created || (a.id < b.id ? -1 : 1);
 
-// Este sistema não tem investimentos. Os que vierem do Pauta viram despesa, para a sobra do mês continuar certa.
+// Este sistema não tem investimentos. Os que vierem do Pauta viram despesa, para o saldo continuar certo.
 const asExpense = t => t.kind === 'investimento' ? { ...t, kind: 'despesa', category: 'Investimentos' } : t;
 
 // Aceita o estado deste sistema ou um backup do Pauta (de onde só lê finanças).
@@ -185,19 +185,24 @@ export function launchRecurring(s, r, m, amount) {
 }
 
 /* ---------- relatório ---------- */
+// O dinheiro não some na virada do mês: `before` é o que veio dos meses anteriores e
+// `balance` é esse valor mais as entradas e menos as saídas do mês.
 export function finReport(s, m) {
   const tx = monthTx(s, m), of = k => tx.filter(t => t.kind === k);
   const inc = of('receita'), exp = of('despesa');
   const fixed = exp.filter(t => t.group === 'fixa'), variable = exp.filter(t => t.group !== 'fixa');
   const group = (arr, key) => { const o = new Map(); arr.forEach(t => o.set(key(t), (o.get(key(t)) || 0) + t.amount)); return [...o].sort((a, b) => b[1] - a[1]); };
+  const past = s.transactions.filter(t => monthOf(t.date) < m), net = arr => cents(arr.reduce((v, t) => v + (t.kind === 'receita' ? t.amount : -t.amount), 0));
+  const noSource = t => t.kind === 'despesa' && !getSource(s, t.sourceId);
   const bySource = s.finance.incomeSources.map(x => {
     const i = inc.filter(t => t.incomeType === x.id), o = exp.filter(t => t.sourceId === x.id);
-    return { s: x, inc: i, out: o, incTotal: sum(i), outTotal: sum(o), left: cents(sum(i) - sum(o)) };
-  }).filter(o => o.inc.length || o.out.length);
-  const totalInc = sum(inc), totalExp = sum(exp);
+    const before = net(past.filter(t => t.kind === 'receita' ? t.incomeType === x.id : t.sourceId === x.id));
+    return { s: x, inc: i, out: o, before, incTotal: sum(i), outTotal: sum(o), left: cents(before + sum(i) - sum(o)) };
+  }).filter(o => o.before || o.inc.length || o.out.length);
+  const totalInc = sum(inc), totalExp = sum(exp), before = net(past);
   return {
-    tx, inc, exp, fixed, variable, bySource, unsourced: exp.filter(t => !getSource(s, t.sourceId)),
-    totalInc, totalExp, left: cents(totalInc - totalExp), totalFixed: sum(fixed), totalVar: sum(variable),
+    tx, inc, exp, fixed, variable, bySource, unsourced: exp.filter(noSource), unsourcedBefore: sum(past.filter(noSource)),
+    totalInc, totalExp, before, balance: cents(before + totalInc - totalExp), totalFixed: sum(fixed), totalVar: sum(variable),
     prevExp: sum(monthTx(s, prevMonth(m)).filter(t => t.kind === 'despesa')),
     byVarCat: group(variable, t => t.category || 'Sem categoria'), byMethod: group(exp, t => FIN_METHODS[t.method] || 'Outro'),
   };

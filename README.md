@@ -2,7 +2,7 @@
 
 Controle pessoal de gastos, receitas e cartões. Funciona no computador e no celular.
 
-- **Resumo do mês:** renda, despesas, sobra, previstos do mês e quanto resta de cada fonte de entrada.
+- **Resumo do mês:** renda, despesas, seu dinheiro (o saldo passa de um mês para o outro), previstos do mês e quanto resta de cada fonte de entrada.
 - **Lançamentos:** dinheiro, Pix, débito ou crédito, com parcelas.
 - **Cartões:** limite disponível e faturas por data de fechamento.
 - **Fixos:** contas e receitas que se repetem todo mês.

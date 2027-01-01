@@ -41,7 +41,7 @@ test('relatório separa tipos, fontes e gastos sem fonte', () => {
   add({ desc: 'Aluguel', amount: 1000.1, group: 'fixa', sourceId: 'salario' });
   add({ desc: 'Pizza', amount: 50.2, category: 'Lazer' });
   const r = F.finReport(s, '2026-05');
-  assert.deepEqual([r.totalInc, r.totalExp, r.left, r.totalFixed, r.totalVar], [3000, 1050.3, 1949.7, 1000.1, 50.2]);
+  assert.deepEqual([r.totalInc, r.totalExp, r.balance, r.totalFixed, r.totalVar], [3000, 1050.3, 1949.7, 1000.1, 50.2]);
   assert.equal(r.bySource[0].left, 1999.9); assert.equal(r.unsourced.length, 1);
 });
 test('fixo aparece como previsto até ser lançado, no último dia de meses curtos', () => {
@@ -57,10 +57,10 @@ test('editar troca o tipo sem deixar restos de parcela', () => {
   F.editTransaction(s, t.id, { kind: 'despesa', desc: 'y', amount: 80, date: t.date, method: 'pix', group: 'variavel' });
   assert.equal(t.cardId, ''); assert.equal(t.parentId, undefined); assert.equal(F.cardUsed(s, 'c1'), 200);
 });
-test('investimento vindo do Pauta vira despesa e a sobra continua certa', () => {
+test('investimento vindo do Pauta vira despesa e o saldo continua certo', () => {
   const s = F.normalize({ transactions: [{ id: 'r', kind: 'receita', desc: 'Salário', amount: 1000, date: '2026-04-01' }, { id: 'i', kind: 'investimento', desc: 'CDB', amount: 300, category: 'Tesouro', date: '2026-04-02' }], finance: { recurring: [{ id: 'x', kind: 'investimento', desc: 'Aporte', amount: 100 }] } });
   assert.deepEqual([s.transactions[1].kind, s.transactions[1].category, s.finance.recurring[0].kind], ['despesa', 'Investimentos', 'despesa']);
-  assert.equal(F.finReport(s, '2026-04').left, 700);
+  assert.equal(F.finReport(s, '2026-04').balance, 700);
 });
 test('backup do Pauta: só finanças entram, e conteúdo perigoso é limpo', () => {
   const s = F.normalize({ tasks: [{ id: 't' }], habits: [], transactions: [
@@ -70,4 +70,19 @@ test('backup do Pauta: só finanças entram, e conteúdo perigoso é limpo', () 
   assert.equal(s.tasks, undefined); assert.deepEqual(s.transactions.map(t => t.id), ['a']);
   assert.ok(F.getSource(s, 'zz')); assert.equal(s.finance.cards[0].color, F.CARD_COLORS[0]); assert.deepEqual(Object.keys(s.finance.paidInvoices), ['k:2026-04']);
   assert.deepEqual(F.normalize(s), s);
+});
+
+test('o saldo passa para os meses seguintes e só muda quando há lançamento', () => {
+  const s = F.defaultState(), add = d => F.addTransaction(s, d), b = m => F.finReport(s, m).balance, src = m => F.finReport(s, m).bySource.find(o => o.s.id === 'salario')?.left;
+  add({ kind: 'receita', desc: 'Salário', amount: 3000, incomeType: 'salario', date: '2026-12-05' });
+  add({ desc: 'Mercado', amount: 500.1, sourceId: 'salario', date: '2026-12-31' });
+  add({ desc: 'Uber', amount: 100, date: '2026-12-31' });
+  assert.deepEqual(['2026-11', '2026-12', '2027-01', '2027-02'].map(b), [0, 2399.9, 2399.9, 2399.9]);
+  add({ desc: 'Luz', amount: 200, sourceId: 'salario', date: '2027-01-02' });
+  assert.deepEqual(['2026-12', '2027-01', '2027-02'].map(b), [2399.9, 2199.9, 2199.9]);
+  assert.deepEqual(['2026-12', '2027-01', '2027-02'].map(src), [2499.9, 2299.9, 2299.9]);
+  const r = F.finReport(s, '2027-01');
+  assert.deepEqual([r.before, r.totalInc, r.totalExp, r.unsourcedBefore], [2399.9, 0, 200, 100]);
+  add({ desc: 'Carro', amount: 5000, date: '2027-01-03' });
+  assert.deepEqual(['2027-01', '2027-02'].map(b), [-2800.1, -2800.1]);
 });
